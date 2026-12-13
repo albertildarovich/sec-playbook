@@ -14,6 +14,7 @@
 | [Mobile Security](./mobile-security/) | OWASP Mobile Top 10: insecure storage, insecure communication, weak auth | [x] |
 | [Jenkins DevSecOps](./jenkins-devsecops/) | Jenkins pipeline: SAST/SCA/DAST stages, публикация отчётов | [x] |
 | [OWASP Juice Shop](./juice-shop/) | Все категории уязвимостей, speedrun, ГОСТ Р 56939-2024 | [x] |
+| [OAuth 2.0 / OIDC / JWT](./OAuth2.0/) | Интерактивная лаба: sequence-диаграмма flow + PKCE, JWT Inspector, 8 атак (alg=none, confusion, weak secret, redirect_uri, login CSRF, implicit, PKCE downgrade) | [x] |
 
 ## План
 

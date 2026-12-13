@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OAuth 2.0 / OIDC / JWT — интерактивная лаборатория</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>OAuth 2.0 · OIDC · JWT <span class="dim">— интерактивная лаборатория</span></h1>
+    <div class="dim small">Dashboard :3000 · Authorization Server :4000 · Client App :5001</div>
+  </div>
+  <div class="controls">
+    <label class="mode-switch">
+      <span>Режим:</span>
+      <button id="modeSecure" class="mode-btn active">🛡 Secure</button>
+      <button id="modeVuln" class="mode-btn">🔓 Vulnerable</button>
+    </label>
+    <label>Подпись:
+      <select id="signingAlg">
+        <option value="RS256">RS256</option>
+        <option value="HS256">HS256</option>
+      </select>
+    </label>
+    <button id="resetBtn" class="gray">Сбросить состояние</button>
+  </div>
+</header>
+
+<main>
+  <!-- ======================= ПОТОК ======================= -->
+  <section class="panel">
+    <h2>1 · Поток авторизации <span class="dim small">(Authorization Code + PKCE)</span></h2>
+    <div class="row">
+      <button id="openClient">▶ Открыть Client App и войти (новая вкладка)</button>
+      <button id="autoFlow" class="gray">⚡ Авто-проход как Alice (без вкладок)</button>
+      <span class="dim small">События появляются на диаграмме в реальном времени. Клик по событию — детали запроса.</span>
+    </div>
+    <div class="diagram-wrap">
+      <div class="lanes" id="lanes">
+        <div class="lane">🌐 Браузер</div>
+        <div class="lane">🖥 Client App</div>
+        <div class="lane">🔐 Authorization Server</div>
+        <div class="lane">🎣 Атакующий</div>
+      </div>
+      <div id="diagram" class="diagram">
+        <div class="gridlines"></div>
+        <div class="empty-hint" id="emptyHint">Запустите поток — стрелки появятся здесь</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= JWT INSPECTOR ======================= -->
+  <section class="panel">
+    <h2>2 · JWT Inspector</h2>
+    <div class="row">
+      <button id="loadLast" class="gray">Загрузить последний выпущенный access_token</button>
+      <button id="loadId" class="gray">…id_token</button>
+      <button id="verifyBtn">Проверить подпись на AS</button>
+      <span id="verifyResult" class="small"></span>
+    </div>
+    <textarea id="jwtInput" spellcheck="false" placeholder="Вставьте JWT (header.payload.signature)"></textarea>
+    <div class="jwt-grid">
+      <div>
+        <h3 class="h-head">Header</h3>
+        <pre id="jwtHeader" class="jwt-part head">{}</pre>
+      </div>
+      <div>
+        <h3 class="h-payload">Payload</h3>
+        <pre id="jwtPayload" class="jwt-part payload">{}</pre>
+      </div>
+      <div>
+        <h3 class="h-sig">Signature</h3>
+        <pre id="jwtSig" class="jwt-part sig">—</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= АТАКИ ======================= -->
+  <section class="panel">
+    <h2>3 · Атаки <span class="dim small">— «Подготовить среду» включает нужную уязвимость, затем запускайте атаку и сравните с secure-режимом</span></h2>
+    <div id="attacks" class="attacks"></div>
+  </section>
+
+  <!-- ======================= ПЕРЕХВАЧЕННОЕ ======================= -->
+  <section class="panel">
+    <h2>4 · Перехваченное атакующим <span class="dim small">(сервер :3000/attacker)</span></h2>
+    <div class="row"><button id="refreshLoot" class="gray">Обновить</button></div>
+    <pre id="lootBox" class="loot">[]</pre>
+  </section>
+
+  <!-- ======================= ФЛАГИ ======================= -->
+  <section class="panel">
+    <h2>5 · Флаги уязвимостей <span class="dim small">(точечная настройка поведения AS/Client)</span></h2>
+    <div id="flagList" class="flags"></div>
+  </section>
+</main>
+
+<footer class="dim small">
+  Учебная лаборатория · все сервисы локальные · код: <code>server.js</code> (zero-dependency Node.js)
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
