@@ -126,3 +126,20 @@ textarea {
 .flag-item .fdesc { color: #8b949e; font-size: 12px; }
 
 footer { text-align: center; padding: 24px; }
+
+/* ---------- theory ---------- */
+.theory details { border: 1px solid #30363d; border-radius: 8px; background: #0d1117; margin-bottom: 10px; }
+.theory summary { cursor: pointer; padding: 12px 16px; font-size: 14px; font-weight: 600; color: #58a6ff; }
+.theory .t-body { padding: 0 16px 14px; font-size: 13.5px; line-height: 1.55; color: #c9d1d9; }
+.theory .t-body p, .theory .t-body ul, .theory .t-body ol { margin: 8px 0; }
+.t-flow {
+  background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  white-space: pre-wrap; word-break: break-word; color: #7ee787; margin: 10px 0;
+}
+.t-table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }
+.t-table th { text-align: left; color: #8b949e; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid #30363d; }
+.t-table td { padding: 6px 10px; border-bottom: 1px solid #21262d; vertical-align: top; }
+.t-table td.ok { color: #7ee787; }
+.t-table td.bad { color: #ffa198; }
+.t-table td.warn { color: #ffb224; }

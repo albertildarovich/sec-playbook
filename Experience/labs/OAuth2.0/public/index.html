@@ -29,6 +29,118 @@
 </header>
 
 <main>
+  <!-- ======================= ТЕОРИЯ ======================= -->
+  <section class="panel theory">
+    <h2>0 · Теория <span class="dim small">— минимум, который спрашивают на собеседовании</span></h2>
+
+    <details open>
+      <summary>Роли и grant types: кто есть кто в OAuth 2.0</summary>
+      <div class="t-body">
+        <p><b>OAuth 2.0</b> — протокол <b>делегированной авторизации</b>: клиент получает доступ к
+        ресурсам пользователя, не зная его пароля. <b>OIDC</b> — надстройка над OAuth, добавляющая
+        <b>аутентификацию</b> (кто этот пользователь) через ID token.</p>
+        <table class="t-table">
+          <tr><th>Роль</th><th>Кто это</th><th>В этой лабе</th></tr>
+          <tr><td>Resource Owner</td><td>пользователь, владелец данных</td><td>alice / bob</td></tr>
+          <tr><td>Client</td><td>приложение, которое хочет доступ</td><td>Client App :5001</td></tr>
+          <tr><td>Authorization Server</td><td>аутентифицирует, выдаёт токены</td><td>AS :4000</td></tr>
+          <tr><td>Resource Server</td><td>API, принимает access token</td><td>/api/profile на :4000</td></tr>
+        </table>
+        <table class="t-table">
+          <tr><th>Grant type</th><th>Когда</th><th>Статус</th></tr>
+          <tr><td><code>authorization_code</code> (+PKCE)</td><td>любые приложения с браузером: web, SPA, mobile</td><td class="ok">эталон, OAuth 2.1</td></tr>
+          <tr><td><code>client_credentials</code></td><td>service-to-service, без пользователя</td><td class="ok">норма</td></tr>
+          <tr><td><code>refresh_token</code></td><td>продление доступа без повторного логина</td><td class="ok">норма (+rotation)</td></tr>
+          <tr><td><code>implicit</code></td><td>токен сразу в редирект (URL fragment)</td><td class="bad">deprecated — атака №7</td></tr>
+          <tr><td><code>password</code> (ROPC)</td><td>клиент собирает пароль пользователя</td><td class="bad">deprecated</td></tr>
+        </table>
+      </div>
+    </details>
+
+    <details>
+      <summary>Authorization Code + PKCE по шагам: front-channel vs back-channel</summary>
+      <div class="t-body">
+        <pre class="t-flow">1. Client → Браузер:   302 на AS /authorize?client_id=…&redirect_uri=…&state=…&code_challenge=…   [front-channel]
+2. Браузер → AS:       логин + consent (пароль видит ТОЛЬКО AS)
+3. AS → Браузер:       302 на redirect_uri?code=…&state=…                                          [front-channel]
+4. Client → AS:        POST /token: code + code_verifier (+ client_secret у confidential)           [back-channel]
+5. AS → Client:        access_token (+ id_token при scope=openid)
+6. Client → Resource:  GET /api/profile, Authorization: Bearer &lt;access_token&gt;                    [back-channel]</pre>
+        <p><b>Front-channel</b> (через адресную строку браузера) — виден пользователю, истории,
+        прокси; поэтому по нему ездит только одноразовый <b>code</b>, а не токен.
+        <b>Back-channel</b> (сервер-сервер, TLS) — по нему обменивают code на токен и ходят к API.
+        Классическая ошибка — вернуть токен через front-channel: это и есть implicit flow.</p>
+        <p><b>Зачем code вообще нужен?</b> Разделение: code подтверждает, что владелец дал согласие
+        на AS; обмен code→token по back-channel доказывает, что запрашивает тот самый клиент
+        (secret/PKCE), а токен не засвечивается в браузере.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>state, nonce, PKCE — три разные защиты, которые путают</summary>
+      <div class="t-body">
+        <table class="t-table">
+          <tr><th>Механизм</th><th>Где живёт</th><th>От чего защищает</th><th>Как проверяется</th></tr>
+          <tr><td><code>state</code></td><td>/authorize → callback</td><td><b>CSRF на callback</b> (login CSRF): атакующий подсовывает СВОЙ code жертве — атака №6</td><td>клиент сверяет со значением из СВОЕЙ сессии</td></tr>
+          <tr><td><code>nonce</code></td><td>/authorize → ID token</td><td><b>replay ID token</b>: подстановка ранее перехваченного ID token</td><td>клиент сверяет claim nonce в ID token с тем, что отправлял</td></tr>
+          <tr><td><code>code_verifier</code> (PKCE)</td><td>/token (back-channel)</td><td><b>перехват authorization code</b> (логи, redirect, malicious app) — атаки №5 и №8</td><td>AS проверяет SHA256(verifier) == code_challenge</td></tr>
+        </table>
+        <p>Коротко для интервью: <b>state</b> — клиенту («это ответ на МОЙ запрос»),
+        <b>nonce</b> — свежести ID token, <b>PKCE</b> — привязка code к экземпляру клиента, который
+        начал flow. PKCE обязателен для public-клиентов и рекомендован для всех (OAuth 2.1),
+        даже с client_secret.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>JWT: структура, claims и правила безопасной валидации</summary>
+      <div class="t-body">
+        <p><b>JWT</b> = <code>base64url(header).base64url(payload).signature</code>. Подпись даёт
+        <b>целостность и подлинность</b>, но <b>НЕ шифрование</b> — payload читается любым
+        (base64 ≠ защита; для шифрования есть JWE). Попробуйте в JWT Inspector ниже.</p>
+        <table class="t-table">
+          <tr><th>Claim</th><th>Смысл</th><th>Что проверяет валидатор</th></tr>
+          <tr><td><code>iss</code></td><td>issuer — кто выпустил</td><td>точное совпадение с ожидаемым AS</td></tr>
+          <tr><td><code>sub</code></td><td>subject — о ком токен</td><td>маппинг на пользователя</td></tr>
+          <tr><td><code>aud</code></td><td>audience — для кого токен</td><td>ресурс ОБЯЗАН найти себя в aud — атака №4</td></tr>
+          <tr><td><code>exp</code> / <code>nbf</code> / <code>iat</code></td><td>срок жизни</td><td>exp &gt; now (с учётом clock skew)</td></tr>
+          <tr><td><code>jti</code></td><td>id токена</td><td>для отзыва/anti-replay</td></tr>
+          <tr><td><code>scope</code></td><td>разрешённые действия</td><td>авторизация на ресурсе</td></tr>
+        </table>
+        <p><b>Правила (RFC 8725, JWT BCP):</b></p>
+        <ul>
+          <li>Алгоритм — из <b>белого списка сервера</b>, а не из заголовка токена (атаки №1 и №2).</li>
+          <li>Никогда не принимать <code>alg=none</code> в проде.</li>
+          <li>Ключ выбирать по ожидаемому алгоритму; HMAC-секрет ≥ 256 бит из CSPRNG, лучше асимметрия (RS256/EdDSA) — публичный ключ бесполезен для подделки (атака №3).</li>
+          <li>Проверять подпись <b>и</b> claims: iss, aud, exp — всегда, до использования данных.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>ID token vs access token (OIDC) и частые ошибки</summary>
+      <div class="t-body">
+        <table class="t-table">
+          <tr><th></th><th>ID token</th><th>Access token</th></tr>
+          <tr><td>Назначение</td><td><b>аутентификация</b>: кто пользователь</td><td><b>авторизация</b>: доступ к API</td></tr>
+          <tr><td>Потребитель</td><td>клиент (aud = client_id)</td><td>Resource Server (aud = ресурс/клиент API)</td></tr>
+          <tr><td>Формат</td><td>всегда JWT (OIDC)</td><td>JWT или opaque (тогда introspection на AS)</td></tr>
+          <tr><td>Куда предъявлять</td><td>никуда — читается локально</td><td>только в Resource Server</td></tr>
+        </table>
+        <ul>
+          <li><b>Не принимайте access token как доказательство логина</b> — это ошибка «confused deputy»:
+          токен, выданный другому приложению, не должен логинить в ваше (проверяйте aud).</li>
+          <li>Access token держать короткоживущим + refresh token с rotation и обнаружением reuse.</li>
+          <li>redirect_uri — только точное совпадение со whitelist (атака №5), никаких wildcard и substring.</li>
+          <li>Bearer-токен = «как билет на концерт»: предъявил — вошёл. Поэтому TLS обязателен,
+          а утечка токена = утечка сессии (см. implicit flow, атака №7).</li>
+          <li>Отзыв: JWT stateless — «отозвать» сложно; варианты: короткий exp, denylist по jti,
+          introspection для opaque-токенов.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
   <!-- ======================= ПОТОК ======================= -->
   <section class="panel">
     <h2>1 · Поток авторизации <span class="dim small">(Authorization Code + PKCE)</span></h2>

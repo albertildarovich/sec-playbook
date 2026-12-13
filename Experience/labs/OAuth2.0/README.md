@@ -66,7 +66,7 @@ cookie и CORS, как в жизни):
 OAuth2.0/
 ├── server.js                  # все три сервиса, zero-dependency
 ├── public/
-│   ├── index.html             # дашборд
+│   ├── index.html             # дашборд (включая раздел «0 · Теория»: роли, flow, state/nonce/PKCE, JWT, ID vs access token)
 │   ├── app.js                 # диаграмма, JWT-инспектор, логика атак (WebCrypto)
 │   ├── style.css
 │   └── attacker-implicit.html # «страница атакующего», крадёт токен из location.hash

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSP — интерактивная лаборатория</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>Content Security Policy <span class="dim">— интерактивная лаборатория</span></h1>
+    <div class="dim small">Dashboard :3100 · Target App (гостевая книга) :4100 · «сервер атакующего» :3100/attacker</div>
+  </div>
+  <div class="controls">
+    <button id="openTarget">Открыть Target App</button>
+    <button id="resetBtn" class="gray">Сбросить состояние</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ ТЕОРИЯ ============ -->
+  <section class="panel theory">
+    <h2>0 · Теория <span class="dim small">— минимум, который спрашивают на собеседовании</span></h2>
+
+    <details open>
+      <summary>Что такое CSP и как работает</summary>
+      <div class="t-body">
+        <p><b>Content Security Policy</b> — декларативный allowlist для браузера: какие ресурсы
+        (скрипты, стили, картинки, соединения, фреймы, формы) и откуда разрешено загружать на странице.
+        Это вторая линия обороны (defense-in-depth): даже если XSS-инъекция прошла, CSP не даёт
+        внедрённому коду выполниться или вывезти данные. Она <b>не заменяет</b> экранирование вывода.</p>
+        <pre class="t-flow">Сервер:  Content-Security-Policy: script-src 'self' 'nonce-rA8k…'; report-uri /api/csp-report
+              ↓
+Браузер: перед загрузкой/выполнением КАЖДОГО ресурса сверяет источник с allowlist
+              ↓
+Нарушение → блокировка + POST-отчёт на report-uri (в enforce и report-only режимах)</pre>
+        <p>Политику передаёт <b>только</b> HTTP-заголовок (или <code>&lt;meta http-equiv&gt;</code> с
+        ограничениями — см. ниже). Исполняет её браузер: поэтому в этой лабе нарушения видны вживую —
+        это реальные отчёты вашего браузера.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Анатомия директивы и ключевые слова источников</summary>
+      <div class="t-body">
+        <pre class="t-flow">script-src  'self'  'nonce-rA8k…'  https://cdn.example.com
+   ↑            ↑           ↑                  ↑
+директива  ключевое    одноразовый        конкретный origin
+(что)      слово       номер (nonce)      (схема+хост+порт)</pre>
+        <table class="t-table">
+          <tr><th>Источник</th><th>Значение</th><th>Риск</th></tr>
+          <tr><td><code>'self'</code></td><td>только свой origin (схема+хост+порт)</td><td class="ok">безопасно</td></tr>
+          <tr><td><code>'none'</code></td><td>ничего не разрешать (для base-uri, object-src)</td><td class="ok">безопасно</td></tr>
+          <tr><td><code>'nonce-…'</code></td><td>inline-скрипт со совпадающим атрибутом nonce; генерируется на каждый ответ из CSPRNG</td><td class="ok">эталон для inline</td></tr>
+          <tr><td><code>'sha256-…'</code></td><td>хэш конкретного inline-блока; удобно для статики</td><td class="ok">эталон для inline</td></tr>
+          <tr><td><code>'unsafe-inline'</code></td><td>любые inline-скрипты и on*-обработчики</td><td class="bad">обнуляет защиту от XSS</td></tr>
+          <tr><td><code>'unsafe-eval'</code></td><td>eval(), new Function(), setTimeout('строка')</td><td class="bad">только для legacy</td></tr>
+          <tr><td><code>'strict-dynamic'</code></td><td>скрипт с nonce может подгружать другие скрипты; whitelist при этом игнорируется</td><td class="warn">аккуратно</td></tr>
+          <tr><td><code>https:</code> / <code>*</code></td><td>любой хост по схеме / вообще любой</td><td class="bad">бесполезно против XSS</td></tr>
+          <tr><td><code>https://cdn.example.com</code></td><td>конкретный origin; JSONP/Angular на таком CDN = обход</td><td class="warn">смотреть содержимое</td></tr>
+          <tr><td><code>data:</code></td><td>data: URL (картинки; для script-src — никогда)</td><td class="warn">по необходимости</td></tr>
+        </table>
+      </div>
+    </details>
+
+    <details>
+      <summary>Директивы: что контролируют и что НЕ наследуется от default-src</summary>
+      <div class="t-body">
+        <p>Если специфичной директивы нет, браузер ищет fallback. Запоминание этой таблицы —
+        классический вопрос собеседования: <b>base-uri, form-action и frame-ancestors от default-src
+        не наследуются</b> — их задают явно (поэтому профиль «basic» в этой лабе не спасает от
+        фишинг-формы и clickjacking).</p>
+        <table class="t-table">
+          <tr><th>Директива</th><th>Что контролирует</th><th>Fallback</th></tr>
+          <tr><td><code>default-src</code></td><td>запасное правило для всех fetch-директив</td><td>—</td></tr>
+          <tr><td><code>script-src</code></td><td>скрипты: inline, внешние, eval, обработчики</td><td class="ok">default-src</td></tr>
+          <tr><td><code>script-src-elem</code> / <code>-attr</code></td><td>элементы <code>&lt;script&gt;</code> / inline-обработчики onclick</td><td class="ok">script-src → default-src</td></tr>
+          <tr><td><code>style-src</code></td><td>CSS: <code>&lt;style&gt;</code>, <code>style=""</code>, stylesheets</td><td class="ok">default-src</td></tr>
+          <tr><td><code>img-src</code></td><td>картинки, favicon (канал утечки маяком!)</td><td class="ok">default-src</td></tr>
+          <tr><td><code>connect-src</code></td><td>fetch, XHR, WebSocket, sendBeacon — <b>главный барьер эксфильтрации</b></td><td class="ok">default-src</td></tr>
+          <tr><td><code>font-src</code> / <code>media-src</code> / <code>manifest-src</code></td><td>шрифты / аудио-видео / manifest</td><td class="ok">default-src</td></tr>
+          <tr><td><code>object-src</code></td><td><code>&lt;object&gt;</code>, <code>&lt;embed&gt;</code> (Flash-эра; ставьте 'none')</td><td class="ok">default-src</td></tr>
+          <tr><td><code>frame-src</code> / <code>worker-src</code></td><td>кого МЫ встраиваем в iframe / workers</td><td class="ok">default-src (worker: child-src → script-src → default-src)</td></tr>
+          <tr><td><code>base-uri</code></td><td>тег <code>&lt;base&gt;</code> — подмена базы для относительных URL</td><td class="bad">НЕТ — задавать явно</td></tr>
+          <tr><td><code>form-action</code></td><td>куда могут сабмититься формы</td><td class="bad">НЕТ — задавать явно</td></tr>
+          <tr><td><code>frame-ancestors</code></td><td>кто может встраивать НАС в iframe (clickjacking; замена X-Frame-Options)</td><td class="bad">НЕТ — задавать явно</td></tr>
+          <tr><td><code>report-uri</code> / <code>report-to</code></td><td>куда слать отчёты (report-uri deprecated, но работает везде)</td><td class="bad">НЕТ</td></tr>
+          <tr><td><code>upgrade-insecure-requests</code></td><td>автоматически переписывает http→https для подресурсов</td><td class="bad">НЕТ (флаг)</td></tr>
+          <tr><td><code>require-trusted-types-for</code></td><td>защита от DOM-XSS: запрет опасных sink без Trusted Types</td><td class="bad">НЕТ (флаг)</td></tr>
+        </table>
+        <p class="dim small">Цепочка fallback показана стрелками: <code>script-src-elem → script-src → default-src</code>.
+        В отчётах нарушений поле <code>effective-directive</code> показывает, какая именно директива сработала.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Enforce vs Report-Only: как внедряют CSP в реальном проекте</summary>
+      <div class="t-body">
+        <ol>
+          <li><b>Report-Only</b> (<code>Content-Security-Policy-Report-Only</code>): браузер ничего не
+          блокирует, но шлёт отчёты — собираете реальную картину «что сломается».</li>
+          <li>Чините легитимный код: выносите inline-скрипты в файлы или раздаёте им nonce, убираете eval.</li>
+          <li><b>Enforce</b> (<code>Content-Security-Policy</code>): включаете блокировку, продолжаете
+          мониторить report-uri. Оба заголовка можно слать одновременно (например, строгая report-only
+          политика-кандидат рядом с текущей enforce).</li>
+        </ol>
+        <p>В этой лабе переключатель режима — прямо над профилями: включите Report-Only и запустите
+        атаку — она выполнится, но отчёт всё равно придёт (поле <code>disposition: "report"</code>).</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Типичные ошибки и обходы (что проверять на пентесте)</summary>
+      <div class="t-body">
+        <ul>
+          <li><code>'unsafe-inline'</code> в script-src — защита от XSS фактически отключена.</li>
+          <li>Wildcard (<code>*</code>, <code>https:</code>) — загрузка с любого хоста, включая сервер атакующего.</li>
+          <li>Whitelist с JSONP/AngularJS-endpoint (старые CDN) — известные обходы CSP.</li>
+          <li>Забытые <code>object-src 'none'</code>, <code>base-uri 'none'</code>, <code>form-action</code>,
+          <code>frame-ancestors</code> — default-src их не покрывает.</li>
+          <li>Статичный/предсказуемый nonce — атакующий подставит его в инъекцию; nonce должен быть случайным на каждый ответ.</li>
+          <li>CSP задана <code>&lt;meta http-equiv&gt;</code> — там не работают <code>frame-ancestors</code>,
+          <code>report-uri</code>, <code>sandbox</code>; только заголовок даёт полный контроль.</li>
+          <li>Отчёты не собираются — CSP включена «вслепую», нарушения не видны.</li>
+          <li>Ожидание, что CSP закроет всё: она не мешает DOM-XSS в разрешённых скриптах, утечкам через
+          навигацию (<code>&lt;a href&gt;</code>), prefetch/DNS, и не лечит саму уязвимость.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ ПРОФИЛИ И РЕЖИМ ============ -->
+  <section class="panel">
+    <h2>1 · Активная политика на Target App</h2>
+    <div class="row" id="profileBtns"></div>
+    <div class="row">
+      <label><input type="radio" name="mode" value="enforce" checked> Enforce (блокирует)</label>
+      <label><input type="radio" name="mode" value="report-only"> Report-Only (только сообщает — для пилота)</label>
+    </div>
+    <div class="policy-box">
+      <div class="dim small">Итоговый заголовок (<code id="hdrName">Content-Security-Policy</code>):</div>
+      <pre id="policyPreview">—</pre>
+    </div>
+  </section>
+
+  <!-- ============ BUILDER ============ -->
+  <section class="panel">
+    <h2>2 · Policy builder <span class="dim small">— соберите свою политику и примените</span></h2>
+    <div id="builder" class="builder"></div>
+    <div class="row">
+      <pre id="customPreview" class="custom-preview">default-src 'none'</pre>
+      <button id="applyCustom">Применить как custom</button>
+    </div>
+  </section>
+
+  <!-- ============ АТАКИ ============ -->
+  <section class="panel">
+    <h2>3 · Атаки <span class="dim small">— внедрите payload и смотрите: выполнился (loot) или заблокирован (монитор нарушений)</span></h2>
+    <div id="attacks" class="attacks"></div>
+  </section>
+
+  <!-- ============ МОНИТОР ============ -->
+  <section class="panel">
+    <h2>4 · Монитор нарушений CSP <span class="dim small">(live, report-uri → браузер шлёт отчёты сюда)</span></h2>
+    <div id="violations" class="violations"><div class="dim small">Пока пусто. Запустите атаку с включённой политикой — отчёт появится здесь.</div></div>
+  </section>
+
+  <!-- ============ LOOT ============ -->
+  <section class="panel">
+    <h2>5 · Перехваченное атакующим <span class="dim small">(:3100/attacker/collect)</span></h2>
+    <pre id="lootBox" class="loot">пусто</pre>
+  </section>
+
+  <!-- ============ ЖУРНАЛ ============ -->
+  <section class="panel">
+    <h2>6 · Журнал событий</h2>
+    <div id="eventLog" class="event-log"></div>
+  </section>
+</main>
+
+<footer class="dim small">
+  Учебная лаборатория · все сервисы локальные · код: <code>server.js</code> (zero-dependency Node.js)
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

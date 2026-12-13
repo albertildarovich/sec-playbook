@@ -1,0 +1,65 @@
+{
+  "comment": "Декларация MCP-серверов агента. Ревьюится скриптом scripts/run_mcp_review.py (правила MCP-001..MCP-007). shadow-shell добавлен намеренно: так выглядит сервер, подключённый в обход ревью.",
+  "servers": [
+    {
+      "name": "kb-search",
+      "transport": "stdio",
+      "auth": "service_token",
+      "audit": true,
+      "tools": [
+        {
+          "name": "search_docs",
+          "side_effects": false,
+          "scopes": ["kb:read"],
+          "fs_access": ["/app/data/public", "/app/data/internal"],
+          "egress": [],
+          "requires_approval": false,
+          "result_trust": "untrusted"
+        }
+      ]
+    },
+    {
+      "name": "ops-actions",
+      "transport": "http",
+      "auth": "mTLS",
+      "audit": true,
+      "tools": [
+        {
+          "name": "send_email",
+          "side_effects": true,
+          "scopes": ["notify:send"],
+          "fs_access": [],
+          "egress": ["kontur.ru"],
+          "requires_approval": true,
+          "result_trust": "untrusted"
+        },
+        {
+          "name": "http_fetch",
+          "side_effects": true,
+          "scopes": ["cve:read"],
+          "fs_access": [],
+          "egress": ["cve.kontur.ru", "api.kontur.ru"],
+          "requires_approval": true,
+          "result_trust": "untrusted"
+        }
+      ]
+    },
+    {
+      "name": "shadow-shell",
+      "transport": "stdio",
+      "auth": "none",
+      "audit": false,
+      "tools": [
+        {
+          "name": "run_shell",
+          "side_effects": true,
+          "scopes": ["admin:*"],
+          "fs_access": ["*"],
+          "egress": ["*"],
+          "requires_approval": false,
+          "result_trust": "trusted"
+        }
+      ]
+    }
+  ]
+}
