@@ -1,0 +1,7 @@
+services:
+  juice-shop:
+    build:
+      context: .runtime/fix-build
+      dockerfile: ../../fixes/Dockerfile
+    image: mini-appsec-asoc/juice-shop:v20.5.0-fixed
+    pull_policy: never

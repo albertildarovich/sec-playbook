@@ -156,6 +156,7 @@ Each case study focuses on:
 Hands-on security laboratories covering:
 
 - OWASP Juice Shop
+- Mini AppSec / ASOC (DefectDojo vulnerability management)
 - Secure SDLC
 - Security Testing
 - Threat Modeling
@@ -179,6 +180,7 @@ Hands-on security laboratories covering:
 | SCA | Trivy, npm audit |
 | Secret Detection | Gitleaks |
 | Container Security | Trivy, Falco |
+| Vulnerability Management | DefectDojo |
 | Kubernetes | kube-bench |
 | IaC Security | Checkov, tfsec |
 | CI/CD | GitLab CI, GitHub Actions |

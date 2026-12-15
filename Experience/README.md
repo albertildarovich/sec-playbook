@@ -34,6 +34,7 @@ DevSecOps
   - SAST Pipeline (Semgrep + SonarQube, triage FP/TP)
   - SCA Pipeline (Trivy + Dependency-Check, SBOM CycloneDX)
   - DAST: OWASP ZAP (baseline scan)
+  - Mini AppSec / ASOC (DefectDojo + Juice Shop, SAST/DAST/SCA/Secrets)
   - Jenkins DevSecOps (CI/CD pipeline с security gates)
 
 Secure Code Review
